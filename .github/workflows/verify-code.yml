@@ -6,25 +6,32 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: '1'
+  PYTHONIOENCODING: 'utf-8'
+
 jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
       - name: Install PyYAML & Pillow
         run: pip install pyyaml Pillow
 
-      - name: Run AST, Escape Warning, Undefined Name, JSON & YAML Checks
+      - name: Run Strict AST, Escape, ASCII Print, JSON, YAML & Installer Checks
         shell: python
         run: |
-          import ast, builtins, json, sys, warnings
+          import ast, builtins, io, json, re, sys, tokenize, warnings
           from pathlib import Path
           import yaml
 
@@ -35,20 +42,45 @@ jobs:
           builtin_names = set(dir(builtins)) | {
               "__file__", "__name__", "__package__", "__spec__", "__doc__", "__annotations__"
           }
+          valid_escapes = set("\\'\"abfnrtv01234567xuUN\n\r")
 
           for path in py_files:
               src = path.read_text(encoding="utf-8")
               with warnings.catch_warnings(record=True) as w:
-                  warnings.simplefilter("always", SyntaxWarning)
+                  warnings.simplefilter("always")
                   try:
                       tree = ast.parse(src, filename=str(path))
+                      compile(src, str(path), "exec")
                   except SyntaxError as exc:
                       errors.append(f"SyntaxError in {path}: {exc}")
                       continue
                   for warn in w:
-                      if issubclass(warn.category, SyntaxWarning):
-                          errors.append(f"SyntaxWarning in {path}:{warn.lineno}: {warn.message}")
+                      if issubclass(warn.category, (SyntaxWarning, DeprecationWarning)):
+                          errors.append(f"{warn.category.__name__} in {path}:{warn.lineno}: {warn.message}")
 
+              # Strict token-level escape verification
+              for tok in tokenize.generate_tokens(io.StringIO(src).readline):
+                  if tok.type == tokenize.STRING:
+                      s = tok.string
+                      m = re.match(r'^([a-zA-Z]*)("""|\'\'\'|"|\')', s)
+                      if not m or "r" in m.group(1).lower():
+                          continue
+                      body = s[len(m.group(0)):-len(m.group(2))]
+                      i = 0
+                      while i < len(body):
+                          if body[i] == "\\" and i + 1 < len(body):
+                              if body[i + 1] not in valid_escapes:
+                                  errors.append(f"Invalid escape '\\{body[i + 1]}' in {path}:{tok.start[0]}")
+                              i += 2
+                              continue
+                          i += 1
+
+              # Guard against non-ASCII print() mojibake on Windows cp1252 CI logs
+              for idx, ln in enumerate(src.splitlines(), 1):
+                  if "print(" in ln and any(ord(c) > 127 for c in ln):
+                      errors.append(f"Non-ASCII character in print() at {path}:{idx}")
+
+              # Undefined global names check
               defined = set(builtin_names)
               for node in ast.walk(tree):
                   if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -79,12 +111,35 @@ jobs:
               except Exception as exc:
                   errors.append(f"Invalid JSON in {jpath}: {exc}")
 
+          deprecated_actions = {
+              "actions/checkout@v4",
+              "actions/setup-python@v5",
+              "actions/upload-artifact@v4",
+              "softprops/action-gh-release@v2",
+              "AnimMouse/setup-ffmpeg@v1",
+          }
           for ypath in sorted(Path(".github/workflows").glob("*.yml")):
               try:
-                  yaml.safe_load(ypath.read_text(encoding="utf-8"))
+                  raw_y = ypath.read_text(encoding="utf-8")
+                  doc = yaml.safe_load(raw_y)
+                  for job in (doc.get("jobs") or {}).values():
+                      for step in (job.get("steps") or []):
+                          used = str(step.get("uses") or "").strip()
+                          if used in deprecated_actions:
+                              errors.append(f"Deprecated Node 20 action '{used}' in {ypath}")
                   print(f"YAML OK: {ypath}")
               except Exception as exc:
                   errors.append(f"Invalid YAML in {ypath}: {exc}")
+
+          iss = Path("installer/RabbitsWinForgeX.iss")
+          if iss.exists():
+              iss_txt = iss.read_text(encoding="utf-8")
+              if "}}" in iss_txt:
+                  errors.append("Inno Setup .iss contains doubled closing brace '}}' (only '{{' should be doubled)")
+              if "{usersendto}" in iss_txt.lower() or "{%userprofile}" in iss_txt.lower():
+                  errors.append("Inno Setup .iss mixes PrivilegesRequired=admin with per-user areas ({usersendto} or {%USERPROFILE})")
+              else:
+                  print(f"ISS OK: {iss}")
 
           if errors:
               print("VERIFICATION FAILED:")
