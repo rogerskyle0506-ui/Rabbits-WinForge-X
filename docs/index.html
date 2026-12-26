@@ -144,7 +144,7 @@
   /* ===== APP HEADER ===== */
   .app-header {
     height: 112px; flex-shrink: 0; position: relative;
-    background: url('assets/header_bar.jpg') center/cover no-repeat;
+    background: url('https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/assets/header_bar.jpg') center/cover no-repeat;
     display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
     border-bottom: 2px solid var(--crimson);
   }
@@ -202,7 +202,7 @@
   /* Section Banner */
   .sec-banner {
     position: relative; border: 1px solid var(--border); border-radius: 5px; overflow: hidden;
-    background: url('assets/banner_section.jpg') center/cover no-repeat; margin-bottom: 12px; padding: 9px;
+    background: url('https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/assets/banner_section.jpg') center/cover no-repeat; margin-bottom: 12px; padding: 9px;
   }
   .sec-banner-inner {
     background: rgba(11,13,17,.90); padding: 10px 12px; display: flex; align-items: center; gap: 12px; border-radius: 4px;
@@ -229,9 +229,9 @@
   }
   .ob-btn:hover { filter: brightness(1.2) contrast(1.06); }
   .ob-btn:active { filter: brightness(0.82); transform: translateY(1px); }
-  .ob-btn.primary { background-image: url('assets/btn_primary.jpg'); border-color: var(--crimson); }
-  .ob-btn.cyan { background-image: url('assets/btn_cyan.jpg'); border-color: var(--cyan); }
-  .ob-btn.steel { background-image: url('assets/btn_steel.jpg'); border-color: var(--border); }
+  .ob-btn.primary { background-image: url('https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/assets/btn_primary.jpg'); border-color: var(--crimson); }
+  .ob-btn.cyan { background-image: url('https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/assets/btn_cyan.jpg'); border-color: var(--cyan); }
+  .ob-btn.steel { background-image: url('https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/assets/btn_steel.jpg'); border-color: var(--border); }
   .ob-btn.sm { padding: 5px 11px; font-size: 11.5px; }
   .ob-btn.lg { padding: 9px 18px; font-size: 13px; }
 
@@ -330,6 +330,57 @@
     font-size: 11px; font-weight: 700; color: var(--cyan); margin-bottom: 6px;
   }
   .gadget-close { cursor: pointer; color: var(--crimson); font-weight: 800; padding: 0 4px; }
+
+  /* ===== MOBILE & RESPONSIVE FIXES ===== */
+  @media (max-width: 820px) {
+    html, body { overflow-x: hidden; overflow-y: auto; height: auto; }
+    .tour-bar {
+      height: auto; flex-wrap: wrap; padding: 8px 10px; gap: 6px;
+    }
+    .tour-bar-left { flex-wrap: wrap; font-size: 11px; }
+    .tour-bar-right { width: 100%; justify-content: flex-start; flex-wrap: wrap; }
+    .desktop {
+      height: auto; min-height: calc(100vh - 76px);
+      padding: 10px 8px 64px 8px; align-items: stretch;
+    }
+    .desk-icons { display: none; }
+    .app-window {
+      width: 100%; height: auto; min-height: 78vh; max-height: none;
+      border-radius: 8px;
+    }
+    .app-header {
+      height: auto; min-height: 84px; padding: 12px;
+      flex-direction: column; align-items: flex-start; gap: 8px;
+    }
+    .hdr-title { font-size: 18px; }
+    .hdr-right { align-items: flex-start; flex-direction: row; flex-wrap: wrap; gap: 6px; }
+    .app-body { flex-direction: column; overflow: visible; }
+    .sidebar {
+      width: 100%; border-right: none; border-bottom: 1px solid var(--border);
+      padding: 8px;
+    }
+    .rail-top { display: flex; align-items: center; gap: 10px; padding-bottom: 6px; text-align: left; }
+    .rail-top img { width: 36px; height: 36px; }
+    .nav-list {
+      flex-direction: row; flex-wrap: nowrap; overflow-x: auto;
+      gap: 6px; padding-bottom: 4px;
+    }
+    .nav-item {
+      flex: 0 0 auto; white-space: nowrap; padding: 6px 10px;
+      border-left: none; border-bottom: 3px solid transparent;
+    }
+    .nav-item.active { border-left: none; border-bottom-color: var(--crimson); }
+    .main-pane { width: 100%; overflow: visible; }
+    .scroller { overflow-y: visible; padding: 10px; }
+    .grid-2 { grid-template-columns: 1fr; }
+    .tweak-row { flex-direction: column; align-items: stretch; }
+    .tweak-btns { justify-content: flex-start; }
+    .sec-banner-inner { flex-wrap: wrap; }
+    .app-footer { height: auto; flex-wrap: wrap; gap: 4px; padding: 6px 10px; }
+    .footer-op, .footer-os { white-space: normal; margin-left: 0; }
+    .tb-tray { display: none; }
+  }
+
 </style>
 </head>
 <body>
@@ -356,7 +407,7 @@
       <div class="desk-glyph">🗑️</div><span>Recycle Bin</span>
     </div>
     <div class="desk-icon" onclick="restoreWindow()">
-      <img src="assets/emblem_mascot.jpg" alt="Rabbit's WinForge X" />
+      <img src="https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/assets/emblem_mascot.jpg" alt="Rabbit's WinForge X" />
       <span>Rabbit's WinForge X</span>
     </div>
   </div>
@@ -365,7 +416,7 @@
   <div class="app-window" id="appWindow">
     <div class="win-titlebar">
       <div class="win-title-left">
-        <img src="assets/emblem_mascot.jpg" alt="" />
+        <img src="https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/assets/emblem_mascot.jpg" alt="" />
         <span>Rabbit's WinForge X (Obsidian Edition) v1.8 — Windows 10 / 11 / 12</span>
       </div>
       <div class="win-controls">
@@ -390,7 +441,7 @@
     <div class="app-body" id="mainShell">
       <div class="sidebar">
         <div class="rail-top">
-          <img src="assets/emblem_mascot.jpg" alt="Mascot" />
+          <img src="https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/assets/emblem_mascot.jpg" alt="Mascot" />
           <div class="rail-label">CONTROL RAIL</div>
         </div>
         <div class="nav-list" id="navList"></div>
@@ -405,7 +456,7 @@
     <div class="setup-view" id="setupShell" style="display:none;">
       <div class="hdr-ed">OBSIDIAN EDITION  •  v1.8  •  GUIDED FIRST-RUN SETUP</div>
       <div style="font-size:20px;font-weight:800;">Welcome to Rabbit's WinForge X</div>
-      <img class="setup-hero" src="assets/hero_studio.jpg" alt="Obsidian Studio Artwork" />
+      <img class="setup-hero" src="https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/assets/hero_studio.jpg" alt="Obsidian Studio Artwork" />
       <div style="max-width:640px;font-size:12.5px;color:var(--muted);">
         Every tweak is 100% reversible with 1-Click Undo, and all backups, logs &amp; downloads stay openly in <strong>Downloads\RabbitsWinForgeX</strong> (never hidden in Temp).
       </div>
@@ -428,7 +479,7 @@
       <div class="tb-btn" onclick="previewNotice('Start Menu is decorative — click any tab inside Rabbit\'s WinForge X!')">🪟</div>
       <div class="tb-btn" onclick="previewNotice('Windows Search is decorative in this tour.')">🔍</div>
       <div class="tb-btn active" id="tbAppBtn" onclick="toggleWindow()">
-        <img src="assets/emblem_mascot.jpg" alt="" />
+        <img src="https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/assets/emblem_mascot.jpg" alt="" />
         <span>WinForge X</span>
       </div>
     </div>
@@ -441,6 +492,7 @@
 
 <div class="toast" id="toast"></div>
 
+<script>document.addEventListener("error",function(e){if(e.target&&e.target.tagName==="IMG"){e.target.style.opacity="0.25";}},true);</script>
 <script src="tour-data.js"></script>
 <script>
 const D = window.WINFORGE_DATA;
@@ -526,7 +578,7 @@ function renderNav() {
   const nav = document.getElementById("navList");
   nav.innerHTML = SECTIONS.map(([k, lbl]) => `
     <div class="nav-item ${k === activeTab ? 'active' : ''}" onclick="selectTab('${k}')">
-      <img src="assets/emblem_${k}.jpg" alt="" />
+      <img src="https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/assets/emblem_${k}.jpg" alt="" />
       <span>${esc(lbl)}</span>
     </div>
   `).join("");
@@ -534,7 +586,7 @@ function renderNav() {
 
 function banner(key, title, sub) {
   return `<div class="sec-banner"><div class="sec-banner-inner">
-    <img src="assets/emblem_${key}.jpg" alt="" />
+    <img src="https://raw.githubusercontent.com/rogerskyle0506-ui/Rabbits-WinForge-X/main/assets/emblem_${key}.jpg" alt="" />
     <div><div class="sec-banner-title">${esc(title)}</div><div class="sec-banner-sub">${esc(sub)}</div></div>
   </div></div>`;
 }
