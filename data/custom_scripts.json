@@ -1,0 +1,30 @@
+[
+  {
+    "id": "ctt_winutil",
+    "title": "Chris Titus Tech WinUtil",
+    "category": "System Administration",
+    "badge": "POWERSHELL",
+    "description": "Opens the official Chris Titus Tech Windows Utility in an interactive PowerShell console for app installs, standard tweaks, and update presets.",
+    "mode": "powershell_cmd",
+    "sub_folder": "WinUtil",
+    "filename": "winutil.ps1",
+    "urls": [],
+    "command": "irm 'https://christitus.com/win' | iex",
+    "fallback_url": "https://christitus.com/win",
+    "elevated": true
+  },
+  {
+    "id": "raphire_win11debloat",
+    "title": "Win11Debloat Interactive Tool",
+    "category": "Debloat & Privacy",
+    "badge": "POWERSHELL",
+    "description": "Runs Raphire's popular open-source Win11Debloat script in an interactive PowerShell window with menu options for Windows 10 and Windows 11.",
+    "mode": "powershell_cmd",
+    "sub_folder": "Win11Debloat",
+    "filename": "Win11Debloat.ps1",
+    "urls": [],
+    "command": "& ([scriptblock]::Create((irm 'https://debloat.raphi.re/')))",
+    "fallback_url": "https://github.com/Raphire/Win11Debloat",
+    "elevated": true
+  }
+]

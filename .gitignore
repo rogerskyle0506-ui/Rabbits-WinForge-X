@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+build/
+dist/
+release_stage/
+*.spec
+assets/ui_cache/
+assets/rabbit_icon.ico
+assets/menu_music.wav
+*.log
