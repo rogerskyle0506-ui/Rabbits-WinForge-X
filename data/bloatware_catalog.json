@@ -1,0 +1,300 @@
+{
+  "protected_whitelist": [
+    "Microsoft.WindowsStore",
+    "Microsoft.StorePurchaseApp",
+    "Microsoft.DesktopAppInstaller",
+    "Microsoft.WindowsCalculator",
+    "Microsoft.ScreenSketch",
+    "Microsoft.Windows.Photos",
+    "Microsoft.WindowsNotepad",
+    "Microsoft.Paint",
+    "Microsoft.WindowsTerminal",
+    "Microsoft.GamingServices",
+    "Microsoft.XboxIdentityProvider",
+    "Microsoft.XboxGamingOverlay",
+    "Microsoft.UI.Xaml",
+    "Microsoft.VCLibs",
+    "Microsoft.NET.Native",
+    "Microsoft.WindowsAppRuntime",
+    "Microsoft.SecHealthUI",
+    "NVIDIACorp.NVIDIAControlPanel",
+    "AdvancedMicroDevices",
+    "IntelGraphicsExperience",
+    "RealtekSemiconductorCorp",
+    "DolbyLaboratories"
+  ],
+  "packages": [
+    {
+      "id": "copilot",
+      "pattern": "Microsoft.Copilot",
+      "name": "Microsoft Copilot App",
+      "category": "AI & Assistant",
+      "default_checked": true,
+      "plain": "Built-in Microsoft AI assistant app."
+    },
+    {
+      "id": "bingnews",
+      "pattern": "Microsoft.BingNews",
+      "name": "Microsoft News / Start",
+      "category": "News & Widgets",
+      "default_checked": true,
+      "plain": "Pre-installed news feed app."
+    },
+    {
+      "id": "bingweather",
+      "pattern": "Microsoft.BingWeather",
+      "name": "MSN Weather",
+      "category": "News & Widgets",
+      "default_checked": true,
+      "plain": "Ad-supported weather app."
+    },
+    {
+      "id": "bingfinance",
+      "pattern": "Microsoft.BingFinance",
+      "name": "MSN Money / Finance",
+      "category": "News & Widgets",
+      "default_checked": true,
+      "plain": "Stock & finance news app."
+    },
+    {
+      "id": "bingsports",
+      "pattern": "Microsoft.BingSports",
+      "name": "MSN Sports",
+      "category": "News & Widgets",
+      "default_checked": true,
+      "plain": "Sports scores app."
+    },
+    {
+      "id": "bingsearch",
+      "pattern": "Microsoft.BingSearch",
+      "name": "Bing Web Search Provider",
+      "category": "News & Widgets",
+      "default_checked": true,
+      "plain": "Web search helper for Windows Search."
+    },
+    {
+      "id": "webexperience",
+      "pattern": "MicrosoftWindows.Client.WebExperience",
+      "name": "Taskbar Widgets Board",
+      "category": "News & Widgets",
+      "default_checked": true,
+      "plain": "Powers the MSN news/widgets sidebar on Windows 11."
+    },
+    {
+      "id": "clipchamp",
+      "pattern": "Clipchamp.Clipchamp",
+      "name": "Clipchamp Video Editor",
+      "category": "Pre-installed Apps",
+      "default_checked": true,
+      "plain": "Cloud video editor bundled with Windows 11."
+    },
+    {
+      "id": "solitaire",
+      "pattern": "Microsoft.MicrosoftSolitaireCollection",
+      "name": "Solitaire Collection",
+      "category": "Games & Promos",
+      "default_checked": true,
+      "plain": "Ad-supported card game bundle."
+    },
+    {
+      "id": "officehub",
+      "pattern": "Microsoft.MicrosoftOfficeHub",
+      "name": "Microsoft 365 Promo Hub",
+      "category": "Pre-installed Apps",
+      "default_checked": true,
+      "plain": "Promo launcher asking you to buy Microsoft 365."
+    },
+    {
+      "id": "teams",
+      "pattern": "MSTeams",
+      "name": "Microsoft Teams (Consumer)",
+      "category": "Communication",
+      "default_checked": true,
+      "plain": "Pre-installed consumer chat app."
+    },
+    {
+      "id": "outlooknew",
+      "pattern": "Microsoft.OutlookForWindows",
+      "name": "New Outlook for Windows",
+      "category": "Communication",
+      "default_checked": false,
+      "plain": "Web-based Mail replacement (unchecked by default)."
+    },
+    {
+      "id": "cortana",
+      "pattern": "Microsoft.549981C3F5F10",
+      "name": "Legacy Cortana",
+      "category": "AI & Assistant",
+      "default_checked": true,
+      "plain": "Retired Windows voice assistant."
+    },
+    {
+      "id": "feedback",
+      "pattern": "Microsoft.WindowsFeedbackHub",
+      "name": "Feedback Hub",
+      "category": "Telemetry & Help",
+      "default_checked": true,
+      "plain": "Microsoft telemetry & bug-reporting app."
+    },
+    {
+      "id": "gethelp",
+      "pattern": "Microsoft.GetHelp",
+      "name": "Get Help",
+      "category": "Telemetry & Help",
+      "default_checked": true,
+      "plain": "Microsoft support redirect app."
+    },
+    {
+      "id": "getstarted",
+      "pattern": "Microsoft.Getstarted",
+      "name": "Tips / Get Started",
+      "category": "Telemetry & Help",
+      "default_checked": true,
+      "plain": "Windows promotional tips app."
+    },
+    {
+      "id": "maps",
+      "pattern": "Microsoft.WindowsMaps",
+      "name": "Windows Maps",
+      "category": "Pre-installed Apps",
+      "default_checked": true,
+      "plain": "Deprecated offline maps app."
+    },
+    {
+      "id": "people",
+      "pattern": "Microsoft.People",
+      "name": "Microsoft People",
+      "category": "Communication",
+      "default_checked": true,
+      "plain": "Legacy contacts app."
+    },
+    {
+      "id": "yourphone",
+      "pattern": "Microsoft.YourPhone",
+      "name": "Phone Link",
+      "category": "Communication",
+      "default_checked": false,
+      "plain": "Syncs phone calls & texts to PC (unchecked by default)."
+    },
+    {
+      "id": "quickassist",
+      "pattern": "MicrosoftCorporationII.QuickAssist",
+      "name": "Quick Assist",
+      "category": "Telemetry & Help",
+      "default_checked": false,
+      "plain": "Microsoft remote help tool (unchecked by default)."
+    },
+    {
+      "id": "mixedreality",
+      "pattern": "Microsoft.MixedReality.Portal",
+      "name": "Mixed Reality Portal",
+      "category": "Pre-installed Apps",
+      "default_checked": true,
+      "plain": "Discontinued Windows VR portal."
+    },
+    {
+      "id": "devhome",
+      "pattern": "Microsoft.Windows.DevHome",
+      "name": "Dev Home",
+      "category": "Pre-installed Apps",
+      "default_checked": true,
+      "plain": "Bundled developer dashboard widget app."
+    },
+    {
+      "id": "powerautomate",
+      "pattern": "Microsoft.PowerAutomateDesktop",
+      "name": "Power Automate Desktop",
+      "category": "Pre-installed Apps",
+      "default_checked": true,
+      "plain": "Enterprise workflow automation app."
+    },
+    {
+      "id": "todos",
+      "pattern": "Microsoft.Todos",
+      "name": "Microsoft To Do",
+      "category": "Pre-installed Apps",
+      "default_checked": true,
+      "plain": "Cloud task list app."
+    },
+    {
+      "id": "sticky",
+      "pattern": "Microsoft.MicrosoftStickyNotes",
+      "name": "Sticky Notes",
+      "category": "Pre-installed Apps",
+      "default_checked": false,
+      "plain": "Desktop note cards (unchecked by default)."
+    },
+    {
+      "id": "journal",
+      "pattern": "Microsoft.MicrosoftJournal",
+      "name": "Microsoft Journal",
+      "category": "Pre-installed Apps",
+      "default_checked": true,
+      "plain": "Stylus ink notebook app."
+    },
+    {
+      "id": "family",
+      "pattern": "MicrosoftCorporationII.MicrosoftFamily",
+      "name": "Microsoft Family Safety",
+      "category": "Pre-installed Apps",
+      "default_checked": true,
+      "plain": "Parental control companion app."
+    },
+    {
+      "id": "zunevideo",
+      "pattern": "Microsoft.ZuneVideo",
+      "name": "Movies & TV",
+      "category": "Media Promos",
+      "default_checked": true,
+      "plain": "Legacy Microsoft video storefront app."
+    },
+    {
+      "id": "zunemusic",
+      "pattern": "Microsoft.ZuneMusic",
+      "name": "Media Player / Groove",
+      "category": "Media Promos",
+      "default_checked": false,
+      "plain": "Built-in media player (unchecked by default)."
+    },
+    {
+      "id": "skype",
+      "pattern": "Microsoft.SkypeApp",
+      "name": "Skype",
+      "category": "Communication",
+      "default_checked": true,
+      "plain": "Legacy Skype messaging app."
+    },
+    {
+      "id": "spotifypromo",
+      "pattern": "SpotifyAB.SpotifyMusic",
+      "name": "Spotify Store Promo",
+      "category": "Games & Promos",
+      "default_checked": false,
+      "plain": "Store version of Spotify (unchecked by default)."
+    },
+    {
+      "id": "candycrush",
+      "pattern": "king.com",
+      "name": "Candy Crush / King Promos",
+      "category": "Games & Promos",
+      "default_checked": true,
+      "plain": "Sponsored mobile game promos."
+    },
+    {
+      "id": "tiktok",
+      "pattern": "BytedancePte.Ltd.TikTok",
+      "name": "TikTok Promo",
+      "category": "Games & Promos",
+      "default_checked": true,
+      "plain": "Sponsored Start Menu promo app."
+    },
+    {
+      "id": "disney",
+      "pattern": "Disney.37853FC22B2CE",
+      "name": "Disney+ Promo",
+      "category": "Games & Promos",
+      "default_checked": true,
+      "plain": "Sponsored streaming promo app."
+    }
+  ]
+}
