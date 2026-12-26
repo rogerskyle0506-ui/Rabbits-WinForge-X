@@ -1,0 +1,603 @@
+name: Auto-Release, Prune Old Releases (Keep 2) & Update README
+
+on:
+  workflow_run:
+    workflows:
+      - "Build Rabbit's WinForge X (Universal 32/64-bit)"
+    types:
+      - completed
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+    inputs:
+      tag_override:
+        description: "Optional custom release tag (leave blank to auto-detect version)"
+        required: false
+        default: ""
+        type: string
+      keep_releases:
+        description: "Number of most current releases to keep (older ones are deleted)"
+        required: false
+        default: "2"
+        type: string
+      update_readme:
+        description: "Auto-update and commit full README.md with images & catalog breakdown"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: winforgex-release-and-readme
+  cancel-in-progress: false
+
+env:
+  PYTHONUTF8: '1'
+  PYTHONIOENCODING: 'utf-8'
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+  release_and_readme:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository (full history for changelog)
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_branch || github.ref_name }}
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Download Latest Built Installers & Portables Artifact
+        shell: bash
+        run: |
+          mkdir -p release_stage
+          RUN_ID="${{ github.event.workflow_run.id }}"
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID=$(gh run list \
+              --workflow "build-winforgex.yml" \
+              --status success \
+              --limit 1 \
+              --json databaseId \
+              --jq '.[0].databaseId // ""' || true)
+          fi
+          if [ -n "$RUN_ID" ]; then
+            echo "Downloading build artifact from workflow run #$RUN_ID..."
+            gh run download "$RUN_ID" \
+              --name "Rabbits-WinForge-X-Obsidian-Edition" \
+              --dir "release_stage" || echo "Artifact download skipped or expired."
+          else
+            echo "No prior successful build run found; publishing docs/release metadata only."
+          fi
+          ls -la release_stage || true
+
+      - name: Generate Full Image-Rich README.md & Release Breakdown Notes
+        id: gen_docs
+        shell: python
+        env:
+          REPO_FULL: ${{ github.repository }}
+          BRANCH_NAME: ${{ github.event.workflow_run.head_branch || github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+          TAG_OVERRIDE: ${{ inputs.tag_override || '' }}
+        run: |
+          import ast
+          import datetime
+          import json
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          repo_full = os.environ.get("REPO_FULL", "rogerskyle0506-ui/Rabbits-WinForge-X")
+          owner, repo_name = repo_full.split("/", 1)
+          branch = os.environ.get("BRANCH_NAME", "main") or "main"
+          run_num = os.environ.get("RUN_NUMBER", "1")
+          tag_override = os.environ.get("TAG_OVERRIDE", "").strip()
+
+          raw_assets = f"https://raw.githubusercontent.com/{repo_full}/{branch}/assets"
+          pages_url = f"https://{owner}.github.io/{repo_name}/"
+          releases_url = f"https://github.com/{repo_full}/releases"
+          latest_url = f"https://github.com/{repo_full}/releases/latest"
+
+          # 1. Detect version & edition from src/__init__.py
+          app_version = "1.8"
+          app_edition = "Obsidian Edition"
+          init_file = Path("src/__init__.py")
+          if init_file.exists():
+              txt = init_file.read_text(encoding="utf-8")
+              m_ver = re.search(r'APP_VERSION\s*=\s*["\']([^"\']+)["\']', txt)
+              m_ed = re.search(r'APP_EDITION\s*=\s*["\']([^"\']+)["\']', txt)
+              if m_ver:
+                  app_version = m_ver.group(1).strip()
+              if m_ed:
+                  app_edition = m_ed.group(1).strip()
+
+          # 2. Compute clean release tag (auto-unique so rolling 2-copy history always works)
+          def git_out(args):
+              try:
+                  res = subprocess.run(["git"] + args, capture_output=True, text=True)
+                  return res.stdout.strip() if res.returncode == 0 else ""
+              except OSError:
+                  return ""
+
+          existing_tags = set(filter(None, git_out(["tag", "-l"]).splitlines()))
+          if tag_override:
+              release_tag = tag_override if tag_override.startswith("v") else f"v{tag_override}"
+          else:
+              base_tag = f"v{app_version}"
+              release_tag = base_tag if base_tag not in existing_tags else f"{base_tag}-b{run_num}"
+
+          # 3. Gather recent commits since previous tag for "What's New"
+          prev_tag = git_out(["describe", "--tags", "--abbrev=0"])
+          log_range = f"{prev_tag}..HEAD" if prev_tag else "-n 12"
+          raw_log = git_out(["log", log_range, "--pretty=format:- `%h` %s (%ad)", "--date=short"])
+          commits = [
+              ln for ln in raw_log.splitlines()
+              if "[skip ci]" not in ln and "auto-update README" not in ln
+          ][:15]
+          if not commits:
+              commits = ["- Maintenance build, catalog refresh & virtual tour sync."]
+
+          # 4. Load live catalogs from data/
+          def load_json(p, default):
+              fp = Path(p)
+              if fp.exists():
+                  return json.loads(fp.read_text(encoding="utf-8"))
+              return default
+
+          apps = load_json("data/apps_catalog.json", [])
+          bloat = load_json("data/bloatware_catalog.json", {})
+          bloat_pkgs = bloat.get("packages", []) if isinstance(bloat, dict) else []
+          bloat_protected = bloat.get("protected_whitelist", []) if isinstance(bloat, dict) else []
+          scripts_raw = load_json("data/custom_scripts.json", [])
+          scripts = scripts_raw.get("scripts", scripts_raw) if isinstance(scripts_raw, dict) else scripts_raw
+          errors = load_json("data/error_database.json", [])
+          mods_raw = load_json("data/gaming_mods_catalog.json", {})
+          mod_systems = mods_raw.get("systems", []) if isinstance(mods_raw, dict) else []
+          mod_items = mods_raw.get("mods", []) if isinstance(mods_raw, dict) else []
+
+          # 5. Parse built-in tweaks & Win7 Mode lists safely via AST (no GUI imports needed)
+          def parse_tweaks():
+              fp = Path("src/engines/tweaks_engine.py")
+              if not fp.exists():
+                  return []
+              tree = ast.parse(fp.read_text(encoding="utf-8"))
+              found = []
+              for node in ast.walk(tree):
+                  if isinstance(node, ast.Call) and getattr(node.func, "id", "") in ("TweakSpec", "Tweak"):
+                      vals = {}
+                      for kw in node.keywords:
+                          if isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+                              vals[kw.arg] = kw.value.value
+                      if len(node.args) >= 3 and all(isinstance(a, ast.Constant) for a in node.args[:3]):
+                          vals.setdefault("title", str(node.args[1].value))
+                          vals.setdefault("plain_desc", str(node.args[2].value))
+                      if "title" in vals:
+                          found.append((vals["title"], vals.get("plain_desc", "")))
+              return found
+
+          def parse_tuple_list(file_path, var_name):
+              fp = Path(file_path)
+              if not fp.exists():
+                  return []
+              tree = ast.parse(fp.read_text(encoding="utf-8"))
+              for node in tree.body:
+                  if isinstance(node, ast.Assign):
+                      for target in node.targets:
+                          if isinstance(target, ast.Name) and target.id == var_name:
+                              try:
+                                  return ast.literal_eval(node.value)
+                              except Exception:
+                                  return []
+                  elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.target.id == var_name and node.value is not None:
+                      try:
+                          return ast.literal_eval(node.value)
+                      except Exception:
+                          return []
+              return []
+
+          tweaks = parse_tweaks()
+          cpl_items = parse_tuple_list("src/engines/win7_mode_engine.py", "CLASSIC_CONTROL_PANELS")
+          wh_items = parse_tuple_list("src/engines/win7_mode_engine.py", "WINDHAWK_WIN7_MODS")
+
+          # 6. Inventory staged release files & checksums
+          stage = Path("release_stage")
+          staged_files = []
+          if stage.exists():
+              for f in sorted(stage.iterdir()):
+                  if f.is_file() and f.name != "README.md":
+                      size_mb = f.stat().st_size / (1024 * 1024)
+                      staged_files.append((f.name, f"{size_mb:.2f} MB"))
+
+          sha_text = ""
+          sha_path = stage / "SHA256SUMS.txt"
+          if sha_path.exists():
+              sha_text = sha_path.read_text(encoding="utf-8").strip()
+
+          def img_md(filename, alt, width=None):
+              if not (Path("assets") / filename).exists():
+                  return ""
+              url = f"{raw_assets}/{filename}"
+              if width:
+                  return f'<img src="{url}" alt="{alt}" width="{width}" />'
+              return f"![{alt}]({url})"
+
+          app_cats = {}
+          for a in apps:
+              app_cats.setdefault(a.get("category", "Utilities"), []).append(a)
+
+          mods_by_sys = {}
+          for m in mod_items:
+              mods_by_sys.setdefault(m.get("system", "other"), []).append(m)
+
+          err_cats = {}
+          for e in errors:
+              err_cats.setdefault(e.get("category", "General"), []).append(e)
+
+          today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+          has_tour = Path("docs/index.html").exists()
+
+          # ===== BUILD FULL EXTENSIVE README.md =====
+          readme_lines = []
+          readme_lines.append(f'<p align="center">{img_md("header_bar.jpg", "Rabbit WinForge X Header", 900)}</p>')
+          readme_lines.append("")
+          readme_lines.append(f"# Rabbit's WinForge X ({app_edition}) — v{app_version}")
+          readme_lines.append("")
+          readme_lines.append(
+              f"> **All-in-One Windows 10, Windows 11 & Windows 12 Control Center (Universal 32-bit & 64-bit)**  \n"
+              f"> Latest Release: **`{release_tag}`** | Updated: **{today}** | "
+              f"**{len(apps)} Curated Apps** • **{len(mod_items)} Gaming Mods** • **{len(tweaks)} Offline Tweaks** • "
+              f"**{len(bloat_pkgs)} Bloatware Cleaners** • **{len(errors)} Error & BSOD Fixes**"
+          )
+          readme_lines.append("")
+          nav_links = [
+              f"[Download Latest Release ({release_tag})]({latest_url})",
+              f"[All Releases (2 Most Current Kept)]({releases_url})",
+          ]
+          if has_tour:
+              nav_links.insert(0, f"[Launch Live Interactive Virtual Tour]({pages_url})")
+          readme_lines.append("**Quick Links:** " + " | ".join(nav_links))
+          readme_lines.append("")
+
+          if (Path("assets") / "hero_studio.jpg").exists():
+              readme_lines.append(f'<p align="center">{img_md("hero_studio.jpg", "Rabbit WinForge X Studio Artwork", 760)}</p>')
+              readme_lines.append("")
+
+          readme_lines.append("## Visual Control Rail — All 8 Built-In Modules")
+          readme_lines.append("")
+          readme_lines.append("| Icon | Module | Highlights |")
+          readme_lines.append("| :---: | :--- | :--- |")
+          emblem_rows = [
+              ("emblem_health.jpg", "1. Health & Updates", "20-Point Readiness Scan, TPM/Secure Boot/TRIM checks, Reversible Update Pause, Driver-Overwrite Block & Offline `.MSU`/`.CAB` Installer"),
+              ("emblem_license.jpg", "2. License & Scripts", f"Live License Status, UEFI OEM Key Reader & Modular Admin Scripts Hub ({len(scripts)} bundled open-source scripts)"),
+              ("emblem_debloat.jpg", "3. Debloat & AI", f"1-Click Disable Copilot, Recall & Bing Search + Safe {len(bloat_pkgs)}-App Bloatware Cleaner ({len(bloat_protected)} system essentials protected)"),
+              ("emblem_speed.jpg", "4. Speed & Network", "Safe Speed, Extreme Desktop & Laptop Battery-Safe presets, Ultimate Power + CPU Unpark, SSD TRIM, DNS Switcher & TCP/Nagle Low-Latency"),
+              ("emblem_gaming.jpg", "5. Gaming Center", f"Reversible Game Mode, HAGS, MPO & Raw Aim switches, GPU Shader Cache Cleaner + {len(mod_items)}-Mod Multi-System Gaming Mod Hub"),
+              ("emblem_security.jpg", "6. Privacy & Vault", "Defender PUA/ASR Hardening, Legacy SMBv1 & AutoRun blocking, BitLocker Key Export & 1-Click StevenBlack / HaGeZi Hosts Ad-Blocker"),
+              ("emblem_mods.jpg", "7. Tweaks & Win7 Mode", f"{len(tweaks)} 1-Click Reversible Offline Tweaks, {len(apps)}-Tool WinGet App Store + Safe Windows 7 Mode, Classic Control Panels & Desktop Gadgets"),
+              ("emblem_repair.jpg", "8. Repair & Rescue", f"Streamed DISM, SFC, Store/WinGet & Disk Repairs, {len(errors)}-Code Plain-English Error/BSOD Translator + 4-Layer Zero-Brick Emergency Rescue Kit"),
+          ]
+          for emb, title, desc in emblem_rows:
+              readme_lines.append(f"| {img_md(emb, title, 48)} | **{title}** | {desc} |")
+          readme_lines.append("")
+
+          if has_tour:
+              readme_lines.append("## Live Interactive Desktop Virtual Tour (Try Before Installing)")
+              readme_lines.append("")
+              readme_lines.append(
+                  f"Preview the full Windows 11 & Windows 10 desktop interface, browse every catalog, and test the draggable Windows 7 gadgets safely in your browser (all live system actions are disabled for web security):  \n"
+                  f"**{pages_url}**"
+              )
+              readme_lines.append("")
+
+          readme_lines.append("## What's New in This Update")
+          readme_lines.append("")
+          readme_lines.extend(commits)
+          readme_lines.append("")
+
+          readme_lines.append("## Supported Windows Versions & Transparency Guarantee")
+          readme_lines.append("")
+          readme_lines.append("- **Windows 10 (32-bit x86 & 64-bit x64):** Every edition & build from **1507 through 22H2** (Home, Pro, Enterprise, Education, LTSB, LTSC & ESU).")
+          readme_lines.append("- **Windows 11 (64-bit x64 & ARM64):** Every build from **21H2 through 25H2 / 26H2+** (Home, Pro, Enterprise, IoT LTSC 2024 & S Mode detection).")
+          readme_lines.append("- **Windows 12 Ready:** Uses native Windows APIs, PowerShell, DISM, SFC, WinGet & direct-download fallbacks.")
+          readme_lines.append("- **Zero-Temp Transparency:** All safety backups, registry snapshots, logs, scripts & downloaded mods stay openly in **`Downloads\\RabbitsWinForgeX`** — never hidden in Temp folders.")
+          readme_lines.append("- **100% Reversible + 4-Layer Zero-Brick Rescue:** Every tweak has a 1-Click Undo button, plus Watchdog Crash Shield, Safe Boot Menu entry, Local Rescue Script, and Offline Rescue USB creator.")
+          readme_lines.append("")
+
+          readme_lines.append("## How to Download & Install")
+          readme_lines.append("")
+          readme_lines.append(f"Grab the latest release from [**Releases (`{release_tag}`)**]({latest_url}) — only the **2 most current releases** are kept to keep downloads clean and clutter-free:")
+          readme_lines.append("")
+          readme_lines.append("| File | Best For | Notes |")
+          readme_lines.append("| :--- | :--- | :--- |")
+          readme_lines.append("| **`RabbitsWinForgeX-Setup.exe`** | Most Users *(Recommended)* | Universal 32/64-bit Guided Setup Wizard with automatic safety restore point & Start Menu shortcuts |")
+          readme_lines.append("| **`RabbitsWinForgeX-Portable-x64.exe`** | 64-bit Portable Use | Single-file standalone EXE — no installation required |")
+          readme_lines.append("| **`RabbitsWinForgeX-Portable-x86.exe`** | Legacy 32-bit Windows 10 | Native 32-bit standalone EXE |")
+          readme_lines.append("| **`SHA256SUMS.txt`** | File Verification | Official SHA-256 hashes for every compiled executable |")
+          readme_lines.append("")
+
+          readme_lines.append("## Full Feature & Function Breakdown")
+          readme_lines.append("")
+
+          readme_lines.append(f"### Built-In 1-Click Reversible Offline Tweaks ({len(tweaks)} Tweaks)")
+          readme_lines.append("")
+          for title, desc in tweaks:
+              readme_lines.append(f"- **{title}** — {desc}")
+          readme_lines.append("")
+
+          readme_lines.append(f"### Modular Admin Scripts Hub ({len(scripts)} Bundled Scripts)")
+          readme_lines.append("")
+          for s in scripts:
+              s_name = s.get("title") or s.get("name") or s.get("id", "Script")
+              s_desc = s.get("description") or s.get("plain") or ""
+              s_cat = s.get("category", "Admin")
+              readme_lines.append(f"- **{s_name}** `[{s_cat}]` — {s_desc}")
+          readme_lines.append("")
+
+          readme_lines.append("### Windows 7 Mode, Classic Control Panels & Safe Gadgets")
+          readme_lines.append("")
+          readme_lines.append("- **Zero Signed-DLL Patching:** Safe Tier 1 native tweaks + Tier 2 in-memory Windhawk styling protected by Build-Fingerprint Shield & 1-Click Stock Reset.")
+          readme_lines.append("- **Live Desktop Gadgets:** Modern Obsidian-Glass Analog Clock, CPU/RAM Meter, and Classic Sticky Notes.")
+          if wh_items:
+              readme_lines.append("- **Curated Windhawk Win7 Mods:** " + ", ".join(f"**{w[0]}**" for w in wh_items))
+          if cpl_items:
+              readme_lines.append("- **Classic Control Panel Launchers:** " + ", ".join(f"**{c[0]}**" for c in cpl_items))
+          readme_lines.append("")
+
+          readme_lines.append(f"### Safe Bloatware Removal Catalog ({len(bloat_pkgs)} Apps)")
+          readme_lines.append("")
+          readme_lines.append(f"Protects **{len(bloat_protected)} critical system packages** (Microsoft Store, Calculator, Photos, Notepad, Terminal, Xbox Gaming Services, GPU Control Panels, Audio Drivers) from accidental removal.")
+          readme_lines.append("")
+          readme_lines.append("<details>")
+          readme_lines.append(f"<summary>View all {len(bloat_pkgs)} removable bloatware entries</summary>")
+          readme_lines.append("")
+          for p in bloat_pkgs:
+              readme_lines.append(f"- **{p.get('name')}** `[{p.get('category', '')}]` — {p.get('plain', '')}")
+          readme_lines.append("")
+          readme_lines.append("</details>")
+          readme_lines.append("")
+
+          readme_lines.append(f"### Curated Power Mods & WinGet App Store ({len(apps)} Tools across {len(app_cats)} Categories)")
+          readme_lines.append("")
+          for cat in sorted(app_cats.keys()):
+              items = app_cats[cat]
+              readme_lines.append("<details>")
+              readme_lines.append(f"<summary><strong>{cat}</strong> ({len(items)} tools)</summary>")
+              readme_lines.append("")
+              for a in items:
+                  readme_lines.append(f"- **{a.get('name')}** — {a.get('plain', '')}")
+              readme_lines.append("")
+              readme_lines.append("</details>")
+          readme_lines.append("")
+
+          readme_lines.append(f"### Multi-System Gaming Mod Hub ({len(mod_items)} Mods across {len(mod_systems)} Systems)")
+          readme_lines.append("")
+          readme_lines.append("> **Safety Notice:** Protected by an upfront ban-risk confirmation gate. Use mods strictly for offline single-player enjoyment and learning.")
+          readme_lines.append("")
+          for s in mod_systems:
+              sid = s["id"]
+              s_mods = mods_by_sys.get(sid, [])
+              readme_lines.append("<details>")
+              readme_lines.append(f"<summary><strong>{s.get('name')}</strong> ({len(s_mods)} mods) — {s.get('tagline', '')}</summary>")
+              readme_lines.append("")
+              for m in s_mods:
+                  readme_lines.append(f"- **{m.get('name')}** `[{m.get('game', '')} | Risk: {m.get('risk', 'MEDIUM')}]` — {m.get('plain', '')}")
+              readme_lines.append("")
+              readme_lines.append("</details>")
+          readme_lines.append("")
+
+          readme_lines.append(f"### Offline Windows Error & BSOD Translator ({len(errors)} Codes)")
+          readme_lines.append("")
+          readme_lines.append("<details>")
+          readme_lines.append(f"<summary>View all {len(errors)} built-in error &amp; BSOD solutions</summary>")
+          readme_lines.append("")
+          for cat in sorted(err_cats.keys()):
+              readme_lines.append(f"#### {cat}")
+              for e in err_cats[cat]:
+                  readme_lines.append(f"- **`{e.get('code')}` — {e.get('name')}**: {e.get('plain')} *Fix:* {e.get('fix')}")
+          readme_lines.append("")
+          readme_lines.append("</details>")
+          readme_lines.append("")
+
+          if (Path("assets") / "banner_section.jpg").exists():
+              readme_lines.append(f'<p align="center">{img_md("banner_section.jpg", "Obsidian Edition Banner", 820)}</p>')
+              readme_lines.append("")
+
+          readme_content = "\n".join(readme_lines).strip() + "\n"
+          Path("README.md").write_text(readme_content, encoding="utf-8")
+          if stage.exists():
+              (stage / "README.md").write_text(readme_content, encoding="utf-8")
+
+          # ===== BUILD FULL RELEASE PAGE BODY (RELEASE_NOTES.md) =====
+          rel_lines = []
+          rel_lines.append(f'<p align="center">{img_md("header_bar.jpg", "Rabbit WinForge X Release Banner", 860)}</p>')
+          rel_lines.append("")
+          rel_lines.append(f"# Rabbit's WinForge X ({app_edition}) — `{release_tag}`")
+          rel_lines.append("")
+          rel_lines.append(
+              f"**Release Date:** {today} | **Version:** `v{app_version}` | "
+              f"**Policy:** Automatically keeps only the **2 most current releases**."
+          )
+          rel_lines.append("")
+          if has_tour:
+              rel_lines.append(f"**Try It Live in Your Browser (Virtual Tour):** {pages_url}")
+              rel_lines.append("")
+          if (Path("assets") / "hero_studio.jpg").exists():
+              rel_lines.append(f'<p align="center">{img_md("hero_studio.jpg", "Obsidian Studio Preview", 680)}</p>')
+              rel_lines.append("")
+
+          rel_lines.append("## What's New in This Release")
+          rel_lines.append("")
+          rel_lines.extend(commits)
+          rel_lines.append("")
+
+          rel_lines.append("## Complete Release Breakdown")
+          rel_lines.append("")
+          rel_lines.append("| Component | Count / Scope |")
+          rel_lines.append("| :--- | :--- |")
+          rel_lines.append("| **Supported OS** | Windows 10 (x86/x64 1507–22H2), Windows 11 (x64/ARM64 21H2–26H2+), Windows 12 Ready |")
+          rel_lines.append(f"| **Curated WinGet App Store** | **{len(apps)}** tools across **{len(app_cats)}** categories |")
+          rel_lines.append(f"| **Multi-System Gaming Mod Hub** | **{len(mod_items)}** mods across **{len(mod_systems)}** systems (PC, Steam, Xbox, PlayStation, Switch, Retro) |")
+          rel_lines.append(f"| **Built-In Offline Tweaks** | **{len(tweaks)}** 1-click reversible registry/UI tweaks |")
+          rel_lines.append(f"| **Safe Bloatware Cleaner** | **{len(bloat_pkgs)}** removable apps + **{len(bloat_protected)}** protected system essentials |")
+          rel_lines.append(f"| **Modular Admin Scripts** | **{len(scripts)}** bundled visible PowerShell/CMD scripts |")
+          rel_lines.append(f"| **Offline Error & BSOD Translator** | **{len(errors)}** plain-English error & crash fixes |")
+          rel_lines.append(f"| **Windows 7 Mode & Rescue** | **{len(wh_items)}** Windhawk mods, **{len(cpl_items)}** Classic Control Panels, Desktop Gadgets & 4-Layer Zero-Brick Rescue |")
+          rel_lines.append("")
+
+          rel_lines.append("## Included Modules")
+          rel_lines.append("")
+          rel_lines.append("| Icon | Section | Key Functions |")
+          rel_lines.append("| :---: | :--- | :--- |")
+          for emb, title, desc in emblem_rows:
+              rel_lines.append(f"| {img_md(emb, title, 40)} | **{title}** | {desc} |")
+          rel_lines.append("")
+
+          if staged_files:
+              rel_lines.append("## Attached Release Files")
+              rel_lines.append("")
+              rel_lines.append("| File | Size |")
+              rel_lines.append("| :--- | :--- |")
+              for fname, fsize in staged_files:
+                  rel_lines.append(f"| `{fname}` | {fsize} |")
+              rel_lines.append("")
+
+          if sha_text:
+              rel_lines.append("## SHA-256 Verification Checksums")
+              rel_lines.append("")
+              rel_lines.append("```text")
+              rel_lines.append(sha_text)
+              rel_lines.append("```")
+              rel_lines.append("")
+
+          rel_lines.append(f"Full documentation & complete app/mod/error lists are always updated in [`README.md`](https://github.com/{repo_full}/blob/{branch}/README.md).")
+          Path("RELEASE_NOTES.md").write_text("\n".join(rel_lines).strip() + "\n", encoding="utf-8")
+
+          out_path = os.environ.get("GITHUB_OUTPUT")
+          if out_path:
+              with open(out_path, "a", encoding="utf-8") as fh:
+                  fh.write(f"release_tag={release_tag}\n")
+                  fh.write(f"release_title=Rabbit's WinForge X ({app_edition}) {release_tag}\n")
+
+          print(f"Generated README.md ({Path('README.md').stat().st_size} bytes) and RELEASE_NOTES.md for {release_tag}")
+
+      - name: Commit & Push Updated README.md (Skip CI Loop)
+        if: inputs.update_readme != false
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          if git diff --cached --quiet; then
+            echo "README.md is already up to date."
+          else
+            git commit -m "docs: auto-update README for ${{ steps.gen_docs.outputs.release_tag }} [skip ci]"
+            git push origin "HEAD:${{ github.event.workflow_run.head_branch || github.ref_name }}"
+          fi
+
+      - name: Publish or Update GitHub Release Page
+        shell: bash
+        env:
+          REL_TAG: ${{ steps.gen_docs.outputs.release_tag }}
+          REL_TITLE: ${{ steps.gen_docs.outputs.release_title }}
+          TARGET_BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
+        run: |
+          shopt -s nullglob
+          ASSETS=(release_stage/*)
+
+          if gh release view "$REL_TAG" >/dev/null 2>&1; then
+            echo "Updating existing release $REL_TAG..."
+            gh release edit "$REL_TAG" \
+              --title "$REL_TITLE" \
+              --notes-file "RELEASE_NOTES.md" \
+              --latest
+            if [ "${#ASSETS[@]}" -gt 0 ]; then
+              gh release upload "$REL_TAG" "${ASSETS[@]}" --clobber
+            fi
+          else
+            echo "Creating new release $REL_TAG..."
+            if [ "${#ASSETS[@]}" -gt 0 ]; then
+              gh release create "$REL_TAG" "${ASSETS[@]}" \
+                --target "$TARGET_BRANCH" \
+                --title "$REL_TITLE" \
+                --notes-file "RELEASE_NOTES.md" \
+                --latest
+            else
+              gh release create "$REL_TAG" \
+                --target "$TARGET_BRANCH" \
+                --title "$REL_TITLE" \
+                --notes-file "RELEASE_NOTES.md" \
+                --latest
+            fi
+          fi
+
+      - name: Prune Old Releases (Keep Strictly 2 Most Current Releases)
+        shell: python
+        env:
+          REPO_FULL: ${{ github.repository }}
+          KEEP_COUNT: ${{ inputs.keep_releases || '2' }}
+          NEW_TAG: ${{ steps.gen_docs.outputs.release_tag }}
+        run: |
+          import json
+          import os
+          import subprocess
+
+          repo = os.environ["REPO_FULL"]
+          new_tag = os.environ.get("NEW_TAG", "")
+          try:
+              keep = max(1, int(os.environ.get("KEEP_COUNT", "2")))
+          except ValueError:
+              keep = 2
+
+          res = subprocess.run(
+              ["gh", "api", f"repos/{repo}/releases?per_page=100"],
+              capture_output=True, text=True, check=True,
+          )
+          releases = json.loads(res.stdout)
+
+          # Sort newest-first; always pin NEW_TAG at the top so it can never be pruned
+          def sort_key(r):
+              is_new = 1 if r.get("tag_name") == new_tag else 0
+              ts = r.get("published_at") or r.get("created_at") or ""
+              return (is_new, ts, r.get("id", 0))
+
+          releases.sort(key=sort_key, reverse=True)
+          to_keep = releases[:keep]
+          to_delete = releases[keep:]
+
+          print(f"Total releases found: {len(releases)} | Keeping newest {len(to_keep)} | Pruning {len(to_delete)}")
+          for r in to_keep:
+              print(f"  KEEP:   {r.get('tag_name')} ({r.get('published_at') or r.get('created_at')})")
+
+          for r in to_delete:
+              tag = r.get("tag_name")
+              rel_id = r.get("id")
+              print(f"  DELETE: {tag} (id={rel_id})")
+              if tag:
+                  del_res = subprocess.run(
+                      ["gh", "release", "delete", tag, "--cleanup-tag", "--yes"],
+                      capture_output=True, text=True,
+                  )
+                  if del_res.returncode != 0:
+                      subprocess.run(
+                          ["gh", "api", "-X", "DELETE", f"repos/{repo}/releases/{rel_id}"],
+                          check=False,
+                      )
+                      subprocess.run(
+                          ["gh", "api", "-X", "DELETE", f"repos/{repo}/git/refs/tags/{tag}"],
+                          check=False,
+                      )
+              else:
+                  subprocess.run(
+                      ["gh", "api", "-X", "DELETE", f"repos/{repo}/releases/{rel_id}"],
+                      check=False,
+                  )
+          print("Release pruning complete!")
