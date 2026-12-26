@@ -1,0 +1,84 @@
+name: Clean Rabbit's WinForge X Repository
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Cleanup mode'
+        required: true
+        default: 'safe_cleanup'
+        type: choice
+        options:
+          - safe_cleanup
+          - full_reset_for_fresh_zip
+      keep_assets:
+        description: 'Keep assets/ folder during full_reset_for_fresh_zip'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Run cleanup
+        shell: python
+        env:
+          CLEAN_MODE: ${{ inputs.mode }}
+          KEEP_ASSETS: ${{ inputs.keep_assets }}
+        run: |
+          import os, shutil
+          from pathlib import Path
+
+          mode = os.environ.get("CLEAN_MODE", "safe_cleanup")
+          keep_assets = os.environ.get("KEEP_ASSETS", "true").lower() == "true"
+
+          safe_targets = [
+              "build", "build_x64", "build_x86", "dist", "dist_x64", "dist_x86", "dist_installer", "release_stage", "_unpack_tmp", "_pending_workflows",
+              "assets/ui_cache", "assets/rabbit_icon.ico", "assets/menu_music.wav",
+          ]
+          for t in safe_targets:
+              p = Path(t)
+              if p.is_dir():
+                  shutil.rmtree(p)
+                  print(f"Removed dir: {t}")
+              elif p.exists():
+                  p.unlink()
+                  print(f"Removed file: {t}")
+
+          for p in Path(".").rglob("__pycache__"):
+              shutil.rmtree(p, ignore_errors=True)
+          for z in Path(".").glob("*.zip"):
+              z.unlink()
+              print(f"Removed zip: {z}")
+
+          if mode == "full_reset_for_fresh_zip":
+              preserve = {".git", ".github", ".gitignore"}
+              if keep_assets:
+                  preserve.add("assets")
+              for item in Path(".").iterdir():
+                  if item.name in preserve:
+                      continue
+                  if item.is_dir():
+                      shutil.rmtree(item)
+                  else:
+                      item.unlink()
+                  print(f"Reset removed: {item.name}")
+
+      - name: Commit & Push Cleanup
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Repository already clean."
+          else
+            git commit -m "chore: clean repository (${{ inputs.mode }})"
+            git push
+          fi
