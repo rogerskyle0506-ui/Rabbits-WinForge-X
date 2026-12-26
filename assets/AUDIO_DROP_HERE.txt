@@ -1,7 +1,0 @@
-Drop your menu soundtrack (.mp3 or .wav) directly into this assets/ folder!
-Example: We want that smoke so don't choke (1).mp3
-
-Also feel free to overwrite any .jpg in this folder with the 2K studio renders
-generated in chat — scripts/build_assets.py automatically builds your crisp
-multi-size .ico, hover-glow UI plates, and 50%-volume menu_music.wav during
-GitHub Actions compilation.
