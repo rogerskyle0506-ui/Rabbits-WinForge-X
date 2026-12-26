@@ -8,3 +8,4 @@ assets/ui_cache/
 assets/rabbit_icon.ico
 assets/menu_music.wav
 *.log
+dist_installer/
