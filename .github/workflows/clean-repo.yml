@@ -40,7 +40,7 @@ jobs:
           keep_assets = os.environ.get("KEEP_ASSETS", "true").lower() == "true"
 
           safe_targets = [
-              "build", "dist", "release_stage", "_unpack_tmp", "_pending_workflows",
+              "build", "dist", "dist_installer", "release_stage", "_unpack_tmp", "_pending_workflows",
               "assets/ui_cache", "assets/rabbit_icon.ico", "assets/menu_music.wav",
           ]
           for t in safe_targets:
