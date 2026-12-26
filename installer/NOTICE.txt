@@ -1,0 +1,20 @@
+Rabbit's WinForge X (Obsidian Edition) — Universal Windows 10 / 11 / 12 Edition
+
+Thank you for installing Rabbit's WinForge X (Obsidian Edition).
+
+UNIVERSAL COMPATIBILITY:
+- Works across ALL Windows 10 & Windows 11 editions (Home, Pro, Enterprise,
+  Education, LTSC/LTSB, Workstation, and future Windows 12).
+- Works across ALL update stages & builds (Win10 1507 through 22H2/ESU and
+  Win11 21H2 through 26H2+).
+- Automatically installs the native 64-bit engine on 64-bit/ARM64 PCs OR the
+  native 32-bit engine on 32-bit Windows 10 PCs!
+
+WHAT THIS INSTALLER DOES:
+- Installs Rabbit's WinForge X cleanly into Program Files and registers a
+  standard Windows Uninstaller in Settings -> Apps -> Installed apps.
+- Lets you choose Quick Default Install (everything included), Minimal Install
+  (core app only), or Custom Install (pick & choose every option).
+- Optionally creates a Windows System Restore Point before your first run.
+- Keeps all backups, logs, mods, and scripts openly inside your
+  Downloads\RabbitsWinForgeX folder (never hidden in Temp).

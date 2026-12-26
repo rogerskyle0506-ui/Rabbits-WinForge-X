@@ -1,0 +1,146 @@
+name: Build Rabbit's WinForge X (Universal 32/64-bit)
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up FFmpeg for 50% Menu Music Baking
+        uses: AnimMouse/setup-ffmpeg@v1
+
+      - name: Set up Python 3.12 (64-bit x64)
+        id: py64
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: 'x64'
+
+      - name: Install Python dependencies (x64) & Run Asset Pipeline
+        shell: pwsh
+        run: |
+          & "${{ steps.py64.outputs.python-path }}" -m pip install --upgrade pip
+          & "${{ steps.py64.outputs.python-path }}" -m pip install -r requirements.txt
+          & "${{ steps.py64.outputs.python-path }}" scripts/build_assets.py
+
+      - name: Compile Native 64-bit Portable EXE (x64)
+        shell: pwsh
+        run: |
+          $addData = @(
+            "--add-data", "assets/ui_cache;assets/ui_cache",
+            "--add-data", "assets/rabbit_icon.ico;assets",
+            "--add-data", "data;data"
+          )
+          if (Test-Path "assets/menu_music.wav") {
+            $addData += @("--add-data", "assets/menu_music.wav;assets")
+          }
+          & "${{ steps.py64.outputs.python-path }}" -m PyInstaller --noconfirm --clean --onefile --windowed --uac-admin `
+            --distpath "dist_x64" --workpath "build_x64" `
+            --name "RabbitsWinForgeX-Portable-x64" `
+            --icon "assets/rabbit_icon.ico" `
+            --hidden-import "PIL._tkinter_finder" `
+            @addData `
+            main.py
+
+      - name: Set up Python 3.12 (32-bit x86)
+        id: py32
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: 'x86'
+
+      - name: Install Python dependencies (x86)
+        shell: pwsh
+        run: |
+          & "${{ steps.py32.outputs.python-path }}" -m pip install --upgrade pip
+          & "${{ steps.py32.outputs.python-path }}" -m pip install -r requirements.txt
+
+      - name: Compile Native 32-bit Portable EXE (x86)
+        shell: pwsh
+        run: |
+          $addData = @(
+            "--add-data", "assets/ui_cache;assets/ui_cache",
+            "--add-data", "assets/rabbit_icon.ico;assets",
+            "--add-data", "data;data"
+          )
+          if (Test-Path "assets/menu_music.wav") {
+            $addData += @("--add-data", "assets/menu_music.wav;assets")
+          }
+          & "${{ steps.py32.outputs.python-path }}" -m PyInstaller --noconfirm --clean --onefile --windowed --uac-admin `
+            --distpath "dist_x86" --workpath "build_x86" `
+            --name "RabbitsWinForgeX-Portable-x86" `
+            --icon "assets/rabbit_icon.ico" `
+            --hidden-import "PIL._tkinter_finder" `
+            @addData `
+            main.py
+
+      - name: Build Universal All-in-One Windows 10/11/12 Setup Installer
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            $cmd = Get-Command iscc.exe -ErrorAction SilentlyContinue
+            if ($cmd) {
+              $iscc = $cmd.Source
+            } else {
+              Write-Host "Installing Inno Setup 6 via Chocolatey..."
+              choco install innosetup -y --no-progress
+              $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            }
+          }
+          if (-not (Test-Path $iscc)) {
+            throw "Inno Setup compiler (ISCC.exe) not found!"
+          }
+          & $iscc "installer\RabbitsWinForgeX.iss"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Inno Setup compilation failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Stage Clean End-User Release (Universal Setup + x64/x86 Portables + README + SHA256)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release_stage | Out-Null
+          Copy-Item "dist_installer/RabbitsWinForgeX-Setup.exe" "release_stage/" -Force
+          Copy-Item "dist_x64/RabbitsWinForgeX-Portable-x64.exe" "release_stage/" -Force
+          Copy-Item "dist_x86/RabbitsWinForgeX-Portable-x86.exe" "release_stage/" -Force
+          Copy-Item "README.md" "release_stage/" -Force
+          $hashes = Get-ChildItem "release_stage/*.exe" | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
+            "$h  $($_.Name)"
+          }
+          $hashes | Out-File -FilePath "release_stage/SHA256SUMS.txt" -Encoding utf8
+          Get-ChildItem release_stage
+
+      - name: Upload Clean End-User Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rabbits-WinForge-X-Obsidian-Edition
+          path: |
+            release_stage/RabbitsWinForgeX-Setup.exe
+            release_stage/RabbitsWinForgeX-Portable-x64.exe
+            release_stage/RabbitsWinForgeX-Portable-x86.exe
+            release_stage/README.md
+            release_stage/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Publish GitHub Release on Tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release_stage/RabbitsWinForgeX-Setup.exe
+            release_stage/RabbitsWinForgeX-Portable-x64.exe
+            release_stage/RabbitsWinForgeX-Portable-x86.exe
+            release_stage/README.md
+            release_stage/SHA256SUMS.txt
+          generate_release_notes: true
